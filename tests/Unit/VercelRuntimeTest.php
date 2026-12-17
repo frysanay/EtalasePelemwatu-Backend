@@ -4,12 +4,25 @@ namespace Tests\Unit;
 
 use App\Services\MediaStorage;
 use App\Support\VercelRuntime;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class VercelRuntimeTest extends TestCase
 {
     /** @var array<string, array{getenv: string|false, env: mixed, server: mixed}> */
     private array $originalEnv = [];
+
+    /** @var array<string, mixed> */
+    private array $originalServer = [];
+
+    private const SERVER_KEYS = [
+        'SCRIPT_NAME',
+        'PHP_SELF',
+        'ORIG_SCRIPT_NAME',
+        'SCRIPT_FILENAME',
+        'REQUEST_URI',
+        'HTTP_HOST',
+    ];
 
     private const MANAGED_KEYS = [
         'VERCEL',
@@ -46,6 +59,10 @@ class VercelRuntimeTest extends TestCase
             ];
             $this->unsetEnvVar($key);
         }
+
+        foreach (self::SERVER_KEYS as $key) {
+            $this->originalServer[$key] = array_key_exists($key, $_SERVER) ? $_SERVER[$key] : null;
+        }
     }
 
     protected function tearDown(): void
@@ -67,6 +84,14 @@ class VercelRuntimeTest extends TestCase
                 unset($_SERVER[$key]);
             } else {
                 $_SERVER[$key] = $snapshot['server'];
+            }
+        }
+
+        foreach ($this->originalServer as $key => $value) {
+            if ($value === null) {
+                unset($_SERVER[$key]);
+            } else {
+                $_SERVER[$key] = $value;
             }
         }
 
@@ -115,6 +140,31 @@ class VercelRuntimeTest extends TestCase
         $this->assertSame('sqlite', getenv('DB_CONNECTION'));
         $this->assertSame('/tmp/database.sqlite', getenv('DB_DATABASE'));
         $this->assertSame('array', getenv('CACHE_STORE'));
+    }
+
+    public function test_normalize_request_globals_preserves_api_prefix_from_vercel_entrypoint(): void
+    {
+        $_SERVER['SCRIPT_FILENAME'] = '/var/task/user/api/index.php';
+        $_SERVER['SCRIPT_NAME'] = '/api/index.php';
+        $_SERVER['PHP_SELF'] = '/api/index.php';
+        $_SERVER['ORIG_SCRIPT_NAME'] = '/api/index.php';
+        $_SERVER['REQUEST_URI'] = '/api/status';
+        $_SERVER['HTTP_HOST'] = 'etalase-pelemwatu-backend.vercel.app';
+
+        // Reproduksi bug sebelum normalisasi: Symfony menganggap '/api' adalah baseUrl
+        $brokenRequest = Request::createFromGlobals();
+        $this->assertSame('/api', $brokenRequest->getBaseUrl());
+        $this->assertSame('/status', $brokenRequest->getPathInfo());
+
+        VercelRuntime::normalizeRequestGlobals();
+
+        $this->assertSame('/index.php', $_SERVER['SCRIPT_NAME']);
+        $this->assertSame('/index.php', $_SERVER['PHP_SELF']);
+        $this->assertSame('/index.php', $_SERVER['ORIG_SCRIPT_NAME']);
+
+        $fixedRequest = Request::createFromGlobals();
+        $this->assertSame('', $fixedRequest->getBaseUrl());
+        $this->assertSame('/api/status', $fixedRequest->getPathInfo());
     }
 
     private function setEnvVar(string $key, string $value): void

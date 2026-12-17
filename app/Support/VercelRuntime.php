@@ -34,6 +34,30 @@ class VercelRuntime
     }
 
     /**
+     * Mencegah Symfony/Laravel mengira '/api' sebagai base URL subfolder
+     * ketika entrypoint serverless Vercel berada di api/index.php.
+     */
+    public static function normalizeRequestGlobals(): void
+    {
+        $scriptFilename = $_SERVER['SCRIPT_FILENAME'] ?? '';
+        $entryName = is_string($scriptFilename) && $scriptFilename !== ''
+            ? basename(str_replace('\\', '/', $scriptFilename))
+            : 'index.php';
+
+        if ($entryName === '') {
+            $entryName = 'index.php';
+        }
+
+        $rootScript = '/'.$entryName;
+        $_SERVER['SCRIPT_NAME'] = $rootScript;
+        $_SERVER['PHP_SELF'] = $rootScript;
+
+        if (isset($_SERVER['ORIG_SCRIPT_NAME'])) {
+            $_SERVER['ORIG_SCRIPT_NAME'] = $rootScript;
+        }
+    }
+
+    /**
      * Menyiapkan direktori tulis di /tmp serta memetakan environment variable platform Vercel/Neon.
      */
     public static function prepareEnvironment(bool $createDirectories = true): void
