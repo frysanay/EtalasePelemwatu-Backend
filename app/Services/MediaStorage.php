@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\VercelRuntime;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -17,6 +18,16 @@ class MediaStorage
     }
 
     /**
+     * Direktori lokal untuk menyimpan dan menghapus file unggahan.
+     */
+    public static function localDirectory(): string
+    {
+        return VercelRuntime::isVercel()
+            ? VercelRuntime::uploadsPath()
+            : public_path('uploads');
+    }
+
+    /**
      * Menyimpan konten file ke media storage (lokal atau supabase).
      * Selalu mengembalikan path berformat '/uploads/<filename>' untuk disimpan di database.
      */
@@ -28,7 +39,7 @@ class MediaStorage
         if (self::isSupabase()) {
             Storage::disk('supabase')->put($cleanFilename, $content, 'public');
         } else {
-            $dest = public_path('uploads');
+            $dest = self::localDirectory();
             if (! is_dir($dest)) {
                 mkdir($dest, 0755, true);
             }
@@ -93,7 +104,7 @@ class MediaStorage
             return Storage::disk('supabase')->delete($key);
         }
 
-        $fullPath = public_path('uploads'.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $subPath));
+        $fullPath = self::localDirectory().DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $subPath);
         if (file_exists($fullPath) && is_file($fullPath)) {
             return @unlink($fullPath);
         }

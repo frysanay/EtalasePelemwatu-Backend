@@ -71,6 +71,10 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "vercel": [
+            "@composer install --no-dev --optimize-autoloader --no-interaction",
+            "@php scripts/vercel-build.php"
         ]
     },
     "extra": {

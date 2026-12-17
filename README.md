@@ -1,6 +1,6 @@
 # EtalasePelemwatu — Backend API
 
-Repository backend REST API terpisah untuk **EtalasePelemwatu** berbasis **Laravel 13 (PHP 8.3)** dan **Laravel Sanctum**, mendukung database **PostgreSQL**, **MySQL/MariaDB**, maupun **SQLite**, serta siap di-deploy melalui **Docker** ke **Render** atau **Railway**.
+Repository backend REST API terpisah untuk **EtalasePelemwatu** berbasis **Laravel 13 (PHP 8.3)** dan **Laravel Sanctum**, mendukung database **PostgreSQL**, **MySQL/MariaDB**, maupun **SQLite**, serta siap di-deploy gratis ke **Vercel (+ Neon PostgreSQL)** maupun **Docker** (**Render** / **Railway**).
 
 ---
 
@@ -8,6 +8,8 @@ Repository backend REST API terpisah untuk **EtalasePelemwatu** berbasis **Larav
 
 - `app/Http/Controllers/API/` — Controller REST API (Auth Admin, Auth & Profil Warga, Potensi, Review, Kategori, Galeri, Perangkat Desa, Profil Desa, Statistik, Upload, Export CSV, Maintenance).
 - `app/Services/` — Layanan optimasi gambar (`ImageOptimizer`), penyimpanan media (`MediaStorage`), OTP sandi (`WargaPasswordOtpService`), backup (`MysqlDumpRunner`).
+- `app/Support/VercelRuntime.php` — Adaptor serverless Vercel (`/tmp/storage`, pemetaan `DATABASE_URL`/`POSTGRES_URL`, deteksi `APP_URL`).
+- `api/index.php`, `vercel.json`, `.vercelignore`, `scripts/vercel-build.php` — Konfigurasi deploy serverless gratis ke **Vercel** (`vercel-php@0.7.4`).
 - `config/cors.php` — Konfigurasi CORS untuk akses dari domain frontend terpisah.
 - `database/migrations/` & `database/schema.sql` — Migrasi skema database dan ekspor DDL SQL (`schema.sql`).
 - `Dockerfile`, `docker/entrypoint.sh`, `render.yaml` — Konfigurasi container produksi siap deploy.
@@ -67,7 +69,24 @@ vendor/bin/pint --test
 
 ---
 
-## Deploy ke Render (Docker + PostgreSQL Gratis)
+## Deploy Gratis ke Vercel + Neon PostgreSQL (Tanpa Kartu Kredit)
+
+Repository sudah dilengkapi `api/index.php`, `vercel.json`, `.vercelignore`, `scripts/vercel-build.php`, dan `app/Support/VercelRuntime.php`:
+1. Buat database PostgreSQL gratis di [neon.tech](https://neon.tech) lalu salin Connection String (`postgresql://...`).
+2. Buka [vercel.com/new](https://vercel.com/new), impor repository GitHub `EtalasePelemwatu-Backend`, biarkan **Framework Preset** = `Other` (diatur otomatis oleh `vercel.json`).
+3. Tambahkan **Environment Variables** sebelum klik **Deploy**:
+   - `APP_KEY` — Generate dengan `php artisan key:generate --show` (format `base64:...`).
+   - `DATABASE_URL` — Tempel connection string PostgreSQL dari Neon (`postgresql://...?sslmode=require`).
+   - `ADMIN_EMAIL` & `ADMIN_PASSWORD` — Kredensial akun admin awal.
+   - `CORS_ALLOWED_ORIGINS` — `*` atau URL frontend Anda (pisahkan koma jika lebih dari satu).
+   - `SEED_DEMO` — Isi `true` jika ingin mengisi 8 data contoh potensi saat deploy.
+4. Klik **Deploy**. Pada fase build, `composer run vercel` otomatis menjalankan `migrate --force` dan `db:seed`. Setelah selesai, uji `GET /up`, `GET /api/status`, dan `GET /api/potensi`.
+
+> **Catatan Penyimpanan Media di Vercel:** Filesystem serverless Vercel bersifat sementara (*ephemeral* di `/tmp/uploads`). Jika ingin unggahan gambar permanen lintas *cold start*, atur `FILESYSTEM_DISK=supabase` beserta kredensial S3 bucket.
+
+---
+
+## Deploy ke Render (Docker + PostgreSQL)
 
 Repository sudah menyertakan `Dockerfile`, `docker/entrypoint.sh`, dan `render.yaml`:
 1. Push repository ini ke GitHub (visibilitas **Public**).

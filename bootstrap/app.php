@@ -4,13 +4,18 @@ use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureWargaEmailVerified;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\VercelRuntime;
 use Dotenv\Dotenv;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Support\Env;
 
-return Application::configure(basePath: dirname(__DIR__))
+if (VercelRuntime::isVercel()) {
+    VercelRuntime::prepareEnvironment();
+}
+
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -42,3 +47,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn () => true);
     })->create();
+
+if (VercelRuntime::isVercel()) {
+    $app->useStoragePath(VercelRuntime::storagePath());
+}
+
+return $app;
